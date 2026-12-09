@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="kk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Тәуелсіз Қазақстанға тілегім</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@500;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: festive, proud, quick — a game you play in ten seconds
+   IDEA: a story frame that spins wishes like a lottery drum
+   PICTURE: the frame itself, live, filling the first screen
+   COLOUR and TYPE: flag sky-blue ground, sun-gold accent, white; Montserrat
+   LAYOUT: short title, frame, three big controls stacked under it */
+:root{color-scheme:light dark;--bg:light-dark(#e9f7fb,#06313d);--ink:light-dark(#073845,#eaf8fc);--blue:#14a3c2;--gold:#f6c315;--soft:light-dark(#ffffff,#0b4453)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Montserrat,system-ui,sans-serif;overflow-x:clip}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.wrap{max-width:520px;margin:0 auto;padding:18px 16px 32px}
+h1{font-size:clamp(24px,6vw,32px);line-height:1.1;margin:4px 0 4px;text-wrap:balance;font-weight:800}
+.sub{margin:0 0 14px;font-size:15px;opacity:.85}
+.stage{position:relative;width:100%;aspect-ratio:1080/1775;border-radius:18px;overflow:hidden;box-shadow:0 10px 30px rgba(0,60,80,.25);background:var(--blue);touch-action:none}
+.stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block;cursor:grab}
+.row{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
+button,.btn{appearance:none;border:0;border-radius:14px;min-height:52px;padding:0 18px;font:700 16px Montserrat,sans-serif;cursor:pointer;flex:1 1 140px;display:inline-flex;align-items:center;justify-content:center;gap:8px}
+.go{background:var(--gold);color:#4a3500;font-size:19px;flex-basis:100%}
+.go.stopped{background:var(--blue);color:#fff}
+.sec{background:var(--soft);color:var(--ink);border:2px solid var(--blue)}
+button:disabled{opacity:.45;cursor:not-allowed}
+button:focus-visible,.btn:focus-within,input:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.zoom{display:flex;align-items:center;gap:10px;margin-top:12px;font-size:14px}
+.zoom input{flex:1;accent-color:var(--blue)}
+.own{display:flex;gap:8px;margin-top:12px}
+.own input{flex:1;font:16px Montserrat,sans-serif;padding:12px 14px;border-radius:12px;border:2px solid var(--blue);background:var(--soft);color:var(--ink)}
+.own button{flex:0 0 auto}
+.msg{min-height:22px;margin-top:10px;font-size:14px;text-align:center}
+.hint{font-size:13px;opacity:.75;margin-top:14px;text-align:center}
+#prev{display:none;width:100%;border-radius:14px;margin-top:12px}
+</style>
+<div class="wrap">
+  <h1>Сәтті ұста — сенің тілегің қандай?</h1>
+  <p class="sub">Фотоңды қой, тілектер ауысып тұрғанда «Тоқтат!» бас. Шыққан тілек — сенікі! 🇰🇿</p>
+
+  <div class="stage" id="stage"><canvas id="cv" width="1080" height="1775" aria-label="Тәуелсіздік рамкасы"></canvas></div>
+
+  <div class="row">
+    <button class="go" id="go">⏸ Тоқтат!</button>
+    <label class="btn sec" for="file">📷 Фото таңдау</label>
+    <button class="sec" id="save" disabled>⬇ Сақтау</button>
+  </div>
+  <input type="file" id="file" accept="image/*" hidden>
+
+  <div class="zoom"><span>Фото өлшемі</span><input type="range" id="zm" min="1" max="3" step="0.01" value="1" aria-label="Фотоны үлкейту"></div>
+  <div class="own">
+    <input id="ownTxt" maxlength="70" placeholder="Немесе өз тілегіңді жаз…">
+    <button class="sec" id="ownBtn">Қою</button>
+  </div>
+  <div class="msg" id="msg" role="status"></div>
+  <img id="prev" alt="Дайын сурет — басып тұрып сақтаңыз">
+  <p class="hint">Фотоны саусақпен жылжытуға болады. Дайын суретті Instagram сторисіне сал!</p>
+</div>
+
+<script>
+{
+const BG = "frame.jpg";
+const W = 1080, H = 1775, S = W / 779;
+const CX = 1210 * S, CY = 640 * S, R = 783 * S;
+const BOX = {x: 425 * S, y: 0, w: W - 425 * S, h: H};
+const WISHES = [
+  "Елім аман, жұртым тыныш болсын!",
+  "Көк туымыз әрдайым биікте желбіресін!",
+  "Тәуелсіздігіміз мәңгілік болсын!",
+  "Әр отбасында береке мен бірлік болсын!",
+  "Жастарымыз білімді әрі отаншыл болсын!",
+  "Қазақстан цифрлық елдердің көшбасшысы болсын!",
+  "Ата-бабаның арманы жалғасын тапсын!",
+  "Қазақ тілі әлемге танылсын!",
+  "Әр қазақстандықтың арманы орындалсын!",
+  "Ғылым мен білім — елдің тірегі болсын!",
+  "Еліміздің экономикасы өркендей берсін!",
+  "Бейбітшілік пен татулық мызғымасын!",
+  "Жасанды интеллект елге қызмет етсін!",
+  "Қазақ IT-мамандары әлемді таңғалдырсын!",
+  "Ұлттық құндылықтарымыз сақталсын!",
+  "Отанымыз гүлдене берсін!",
+  "Жеріміз құнарлы, аспанымыз ашық болсын!",
+  "Әр студент өз арманына жетсін!",
+  "Ұстаздың мәртебесі биік болсын!",
+  "Бірлігіміз берік, ынтымағымыз жарасымды болсын!",
+  "Қазақстан — бақытты балалар елі болсын!",
+  "Қазақ брендтері әлемге танылсын!",
+  "Тәуелсіздік — ең қымбат байлығымыз!",
+  "Еңбекқор, адал ұрпақ өссін!",
+  "Жетісу жері гүлдене берсін!",
+  "Әр күніміз бейбіт әрі жарқын болсын!",
+  "Ел намысын қорғайтын азаматтар көбейсін!",
+  "Білімді ұлт — мықты ел!",
+  "Қазақстанның болашағы жарқын болсын!",
+  "Шаңырағымыз биік, босағамыз берік болсын!"
+];
+
+const cv = document.getElementById("cv"), ctx = cv.getContext("2d");
+const go = document.getElementById("go"), saveBtn = document.getElementById("save");
+const msg = document.getElementById("msg"), prev = document.getElementById("prev");
+const bg = new Image();
+let photo = null, zoom = 1, ox = 0, oy = 0;
+let wish = WISHES[0], running = true, timer = null, last = -1;
+
+function wrap(text, maxW) {
+  const words = text.replace(/ —/g, "\u00a0—").split(" "), lines = []; let line = "";
+  for (const w of words) {
+    const t = line ? line + " " + w : w;
+    if (ctx.measureText(t).width > maxW && line) { lines.push(line); line = w; } else line = t;
+  }
+  if (line) lines.push(line);
+  return lines;
+}
+
+function draw() {
+  ctx.clearRect(0, 0, W, H);
+  if (bg.complete && bg.naturalWidth) ctx.drawImage(bg, 0, 0, W, H);
+  else { ctx.fillStyle = "#14a3c2"; ctx.fillRect(0, 0, W, H); }
+
+  // photo inside the white circle
+  ctx.save();
+  ctx.beginPath(); ctx.arc(CX, CY, R - 3, 0, Math.PI * 2); ctx.clip();
+  if (photo) {
+    const sc = Math.max(BOX.w / photo.width, BOX.h / photo.height) * zoom;
+    const pw = photo.width * sc, ph = photo.height * sc;
+    const px = BOX.x + (BOX.w - pw) / 2 + ox, py = BOX.y + (BOX.h - ph) / 2 + oy;
+    ctx.fillStyle = "#fff"; ctx.fillRect(BOX.x, 0, BOX.w, H);
+    ctx.drawImage(photo, px, py, pw, ph);
+  } else {
+    ctx.fillStyle = "#1597b4"; ctx.textAlign = "center";
+    ctx.font = "120px Montserrat, sans-serif"; ctx.fillText("📷", 845, 860);
+    ctx.font = "700 40px Montserrat, sans-serif";
+    ctx.fillText("Фотоңды", 860, 950); ctx.fillText("осында қой", 860, 1000);
+  }
+  ctx.restore();
+
+  // texts on the blue side
+  ctx.textAlign = "left"; ctx.textBaseline = "alphabetic";
+  ctx.shadowColor = "rgba(0,50,70,.35)"; ctx.shadowBlur = 8;
+  ctx.fillStyle = "#f6c315";
+  ctx.font = "800 46px Montserrat, sans-serif";
+  ctx.fillText("ТӘУЕЛСІЗДІККЕ", 44, 120);
+  ctx.font = "800 120px Montserrat, sans-serif";
+  ctx.fillText("35", 44, 240);
+  ctx.font = "800 46px Montserrat, sans-serif";
+  ctx.fillText("ЖЫЛ", 210, 240);
+
+  ctx.fillStyle = "#fff";
+  ctx.font = "700 36px Montserrat, sans-serif";
+  ctx.fillText("Сәтті ұста!", 44, 560);
+  ctx.fillStyle = "#f6c315";
+  ctx.fillText("Менің тілегім:", 44, 610);
+
+  // wish, auto-fit to the left column
+  const maxW = 345, maxH = 520; let fs = 64, lines;
+  do { ctx.font = `800 ${fs}px Montserrat, sans-serif`; lines = wrap(wish, maxW); fs -= 2; }
+  while ((lines.length * fs * 1.18 > maxH || lines.some(l => ctx.measureText(l).width > maxW)) && fs > 26);
+  fs += 2;
+  ctx.fillStyle = "#fff";
+  const lh = fs * 1.18; let y = 690 + fs;
+  for (const l of lines) { ctx.fillText(l, 44, y); y += lh; }
+
+  ctx.shadowBlur = 0;
+  ctx.fillStyle = "#fff";
+  ctx.font = "700 30px Montserrat, sans-serif";
+  ctx.fillText("Тәуелсіз Қазақстанға", 44, 1560);
+  ctx.fillText("тілегім...", 44, 1600);
+  ctx.fillStyle = "rgba(255,255,255,.85)";
+  ctx.font = "500 21px Montserrat, sans-serif";
+  ctx.fillText("Информатика және білімді", 44, 1665);
+  ctx.fillText("цифрландыру кафедрасы", 44, 1693);
+  ctx.fillText("#Тәуелсіздік35", 44, 1735);
+}
+
+function tick() {
+  let i; do { i = Math.floor(Math.random() * WISHES.length); } while (i === last);
+  last = i; wish = WISHES[i]; draw();
+}
+function start() {
+  running = true; prev.style.display = "none";
+  go.textContent = "⏸ Тоқтат!"; go.classList.remove("stopped");
+  saveBtn.disabled = true; msg.textContent = "";
+  clearInterval(timer); timer = setInterval(tick, 110);
+}
+function stop() {
+  running = false; clearInterval(timer); draw();
+  go.textContent = "🔄 Қайта ойнату"; go.classList.add("stopped");
+  saveBtn.disabled = false;
+  msg.textContent = photo ? "Тілегің дайын! Енді суретті сақта ✨" : "Тілегің дайын! Фотоңды қосуды ұмытпа 📷";
+}
+go.addEventListener("click", () => running ? stop() : start());
+
+document.getElementById("file").addEventListener("change", e => {
+  const f = e.target.files && e.target.files[0]; if (!f) return;
+  const url = URL.createObjectURL(f), im = new Image();
+  im.onload = () => { photo = im; zoom = 1; ox = oy = 0; document.getElementById("zm").value = 1; draw(); };
+  im.onerror = () => { msg.textContent = "Бұл файлды ашу мүмкін болмады, басқа фото таңдап көр."; };
+  im.src = url;
+});
+document.getElementById("zm").addEventListener("input", e => { zoom = +e.target.value; draw(); });
+
+// drag to move the photo
+let drag = null;
+cv.addEventListener("pointerdown", e => {
+  if (!photo) { document.getElementById("file").click(); return; }
+  drag = {x: e.clientX, y: e.clientY, ox, oy}; cv.setPointerCapture(e.pointerId);
+});
+cv.addEventListener("pointermove", e => {
+  if (!drag) return;
+  const k = W / cv.getBoundingClientRect().width;
+  ox = drag.ox + (e.clientX - drag.x) * k; oy = drag.oy + (e.clientY - drag.y) * k; draw();
+});
+cv.addEventListener("pointerup", () => drag = null);
+cv.addEventListener("pointercancel", () => drag = null);
+
+document.getElementById("ownBtn").addEventListener("click", () => {
+  const t = document.getElementById("ownTxt").value.trim();
+  if (!t) { msg.textContent = "Алдымен тілегіңді жаз 🙂"; return; }
+  wish = t; stop();
+});
+
+let dl = null;
+saveBtn.addEventListener("click", () => {
+  cv.toBlob(async blob => {
+    if (!blob) return;
+    const url = URL.createObjectURL(blob);
+    prev.src = url;
+    if (dl) {
+      try { await dl.save({filename: "Tauelsizdik35-tilegim.png", data: blob}); msg.textContent = "Сурет сақталды! Сторисіңе сал 🇰🇿"; return; }
+      catch (err) { if (err && err.code === "declined") { msg.textContent = "Сақтау тоқтатылды."; return; } }
+    }
+    const file = new File([blob], "Tauelsizdik35-tilegim.png", {type: "image/png"});
+    try {
+      if (navigator.canShare && navigator.canShare({files: [file]})) {
+        await navigator.share({files: [file], title: "Тәуелсіз Қазақстанға тілегім"});
+        msg.textContent = "Дайын! Сторисіңе сал 🇰🇿"; return;
+      }
+    } catch (err) { if (err && err.name === "AbortError") return; }
+    try {
+      const a = document.createElement("a"); a.href = url; a.download = "Tauelsizdik35-tilegim.png";
+      document.body.appendChild(a); a.click(); a.remove();
+    } catch (e) {}
+    prev.style.display = "block";
+    msg.textContent = "Сурет жүктелмесе, төмендегі суретті басып тұрып «Сақтау» таңда 👇";
+  }, "image/png");
+});
+
+bg.onload = draw;
+bg.src = BG;
+draw();
+(document.fonts ? document.fonts.load("800 40px Montserrat") : Promise.resolve()).then(() => document.fonts && document.fonts.load("700 40px Montserrat")).finally(draw);
+start();
+}
+</script>
+</body>
+</html>
